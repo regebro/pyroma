@@ -5,6 +5,7 @@ import os
 import unittest
 
 import unittest.mock
+from email.parser import Parser
 from pathlib import Path
 
 import pyroma
@@ -408,6 +409,39 @@ class PyPITest(unittest.TestCase):
 
 class ProjectDataTest(unittest.TestCase):
     maxDiff = None
+
+    def _build_metadata(self, headers):
+        metadata = Parser().parsestr(f"Name: example\nVersion: 1.0\n{headers}\n\n")
+        with unittest.mock.patch("pyroma.projectdata.wheel_metadata", return_value=metadata):
+            return projectdata.build_metadata("unused")
+
+    def test_single_classifier(self):
+        cases = (
+            ("Classifier", "Programming Language :: Python :: 3.13", pyroma.ratings.PythonClassifierVersion()),
+            ("cLaSsIfIeR", "Development Status :: 4 - Beta", pyroma.ratings.DevStatusClassifier()),
+            ("classifier", "Private :: Do Not Upload", pyroma.ratings.ClassifierVerification()),
+        )
+        for header, classifier, check in cases:
+            with self.subTest(classifier=classifier):
+                data = self._build_metadata(f"{header}: {classifier}")
+                self.assertEqual(data, {"name": "example", "version": "1.0", "classifier": [classifier]})
+                self.assertTrue(pyroma.ratings.ClassifierVerification().test(data))
+                self.assertTrue(check.test(data))
+
+    def test_multiple_classifiers(self):
+        classifiers = ["Programming Language :: Python :: 3.13", "Development Status :: 4 - Beta"]
+        data = self._build_metadata("\n".join(f"Classifier: {classifier}" for classifier in classifiers))
+        self.assertEqual(data["classifier"], classifiers)
+        self.assertTrue(pyroma.ratings.ClassifierVerification().test(data))
+        self.assertTrue(pyroma.ratings.PythonClassifierVersion().test(data))
+        self.assertTrue(pyroma.ratings.DevStatusClassifier().test(data))
+
+    def test_missing_and_unknown_classifier(self):
+        for headers in ("", "Classifier: UNKNOWN", "cLaSsIfIeR:   UNKNOWN  \nSummary: UNKNOWN"):
+            with self.subTest(headers=headers):
+                data = self._build_metadata(headers)
+                self.assertEqual(data, {"name": "example", "version": "1.0"})
+                self.assertFalse(pyroma.ratings.Classifiers().test(data))
 
     def test_complete(self):
         directory = TESTDATA_DIR / "complete"
