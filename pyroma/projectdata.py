@@ -56,10 +56,11 @@ def build_metadata(path, isolated=None):
         key = normalize(key)
 
         if len(value) == 1:
-            value = value[0]
-            if value.strip() == "UNKNOWN":
+            if value[0].strip() == "UNKNOWN":
                 # XXX This is also old behavior that may not happen any more.
                 continue
+            if key != "classifier":
+                value = value[0]
 
         data[key] = value
 
