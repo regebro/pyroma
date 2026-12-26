@@ -279,6 +279,16 @@ class RatingsTest(unittest.TestCase):
             ),
         )
 
+    def test_incomplete_language_classifier_reports_error(self):
+        data = COMPLETE.copy()
+        data["classifier"] = ["Programming Language", *COMPLETE["classifier"]]
+
+        rating, errors = rate(data)
+
+        self.assertLess(rating, 10)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("Some of your classifiers are not standard classifiers:\nProgramming Language\n", errors[0])
+
     def test_private_classifier(self):
         rating = self._get_file_rating("private_classifier")
         self.assertGreaterEqual(rating[0], 9)
