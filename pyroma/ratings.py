@@ -213,10 +213,7 @@ class PythonClassifierVersion(BaseTest):
         classifiers = data.get("classifier", [])
         for classifier in classifiers:
             parts = [p.strip() for p in classifier.split("::")]
-            if parts[0] == "Programming Language" and parts[1] == "Python":
-                if len(parts) == 2:
-                    # Specified Python, but no version.
-                    continue
+            if len(parts) >= 3 and parts[:2] == ["Programming Language", "Python"]:
                 version = parts[2]
                 try:
                     float(version)
